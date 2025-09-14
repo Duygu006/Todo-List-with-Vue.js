@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Günlük Tapşırıqlar - Vue.js</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div id="app" class="container mx-auto px-4 py-8 max-w-3xl">
+        <div class="bg-white rounded-2xl shadow-xl overflow-hidden mb-8">
+            <div class="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-8 text-white">
+                <h1 class="text-3xl font-bold flex items-center">
+                    <i class="fas fa-tasks mr-3"></i>
+                    Günlük Tapşırıqlar
+                </h1>
+                <p class="text-blue-100 mt-2">Tapşırıqlarınızı idarə edin və məhsuldar olun</p>
+            </div>
+            
+            <div class="p-6">
+                <!-- Yeni tapşırıq əlavə etmə formu -->
+                <div class="bg-gray-50 rounded-xl p-6 mb-6 border border-gray-100">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-plus-circle mr-2 text-blue-600"></i>
+                        Yeni Tapşırıq Əlavə Et
+                    </h2>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2" for="task">
+                                Tapşırıq
+                            </label>
+                            <input type="text" id="task" v-model="newTask.text"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg  focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                                placeholder="Tapşırıq təsviri daxil edin..."
+                                @keyup.enter="addTask">
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="date">
+                                    Tarix
+                                </label>
+                                <input type="date" id="date" v-model="newTask.date"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2" for="time">
+                                    Saat
+                                </label>
+                                <input type="time" id="time" v-model="newTask.time"
+                                class="w-full px-4 py-3 border border-gray-300 rounded-lg  focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200">
+                            </div>
+                        </div>
+                        
+                        <button @click="addTask"
+                            class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-6 rounded-lg font-medium hover:from-blue-700 hover:to-indigo-700 transform hover:scale-105 transition-all duration-200 flex items-center justify-center">
+                            <i class="fas fa-plus mr-2"></i>
+                            Tapşırıq Əlavə Et
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- Tapşırıqlar siyahısı -->
+                <div v-if="tasks.length === 0" class="text-center py-12 text-gray-500">
+                    <i class="fas fa-clipboard-list text-xl mb-4 opacity-30"></i>
+                    <p class="text-lg">Heç bir tapşırıq yoxdur. Yeni tapşırıq əlavə edin.</p>
+                </div>
+                
+                <div v-else class="space-y-3">
+                    <div v-for="(tasksByDate, date) in groupedTasks" :key="date" class="mb-6">
+                        <h3 class="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-3">
+                            {{ date === 'Tarixsiz' ? 'Tarixsiz Tapşırıqlar' : formatDate(date) }}
+                        </h3>
+                        
+                        <div v-for="task in tasksByDate" :key="task.id" 
+                             class="bg-white border border-gray-200 rounded-lg p-4 mb-3 shadow-sm hover:shadow-md transition-shadow duration-200">
+                            <div class="flex items-start justify-between">
+                                <div class="flex-1">
+                                    <h4 class="font-medium text-gray-800 mb-2">{{ task.text }}</h4>
+                                    <div class="flex items-center text-sm text-gray-500 space-x-4">
+                                        <span v-if="task.time" class="flex items-center">
+                                            <i class="fas fa-clock mr-1"></i> {{ formatTime(task.time) }}
+                                        </span>
+                                        <span v-if="task.date" class="flex items-center">
+                                            <i class="fas fa-calendar-alt mr-1"></i> {{ formatDate(task.date) }}
+                                        </span>
+                                    </div>
+                                </div>
+                                <button @click="deleteTask(task.id)" 
+                                        class="text-red-500 hover:text-red-700 ml-3 p-2 hover:bg-red-50 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, computed } = Vue;
+        
+        createApp({
+            data() {
+                return {
+                    tasks: JSON.parse(localStorage.getItem('tasks-vue')) || [],
+                    newTask: {
+                        text: '',
+                        date: '',
+                        time: ''
+                    }
+                }
+            },
+            
+            computed: {
+                groupedTasks() {
+                    const groups = {};
+                    
+                    this.tasks.forEach(task => {
+                        const date = task.date || 'Tarixsiz';
+                        if (!groups[date]) {
+                            groups[date] = [];
+                        }
+                        groups[date].push(task);
+                    });
+                    
+                    // Tarixləri sırala
+                    const sortedGroups = {};
+                    Object.keys(groups).sort().forEach(key => {
+                        sortedGroups[key] = groups[key];
+                    });
+                    
+                    return sortedGroups;
+                }
+            },
+            
+            methods: {
+                formatDate(dateString) {
+                    if (!dateString) return '';
+                    const options = { day: 'numeric', month: 'long', year: 'numeric' };
+                    return new Date(dateString).toLocaleDateString('az-AZ', options);
+                },
+                
+                formatTime(timeString) {
+                    if (!timeString) return '';
+                    return timeString + ' (saat)';
+                },
+                
+                addTask() {
+                    if (!this.newTask.text.trim()) {
+                        alert('Zəhmət olmasa tapşırıq daxil edin!');
+                        return;
+                    }
+                    
+                    const task = {
+                        id: Date.now().toString(),
+                        text: this.newTask.text.trim(),
+                        date: this.newTask.date,
+                        time: this.newTask.time
+                    };
+                    
+                    this.tasks.push(task);
+                    this.saveTasks();
+                    
+                    // Formu təmizlə
+                    this.newTask.text = '';
+                    this.newTask.date = '';
+                    this.newTask.time = '';
+                },
+                
+                deleteTask(id) {
+                    this.tasks = this.tasks.filter(task => task.id !== id);
+                    this.saveTasks();
+                },
+                
+                saveTasks() {
+                    localStorage.setItem('tasks-vue', JSON.stringify(this.tasks));
+                }
+            },
+            
+            mounted() {
+                // Tarix inputu üçün hazırkı tarixi təyin et
+                const today = new Date().toISOString().split('T')[0];
+                this.newTask.date = today;
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
